@@ -1,0 +1,11 @@
+target/
+.bsp/
+.idea/
+.metals/
+.bloop/
+.vscode/
+project/project/
+project/metals.sbt
+.scala-build/
+__pycache__/
+browser/iwa/js/

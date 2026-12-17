@@ -1,0 +1,84 @@
+# scala-cross-example
+
+One application which runs the same on the **JVM**, as a **Scala Native** binary and **inside Chrome**, as an Isolated
+Web App compiled with Scala.js to WebAssembly. In every case it is an HTTP server with a PostgreSQL database.
+
+| | JVM | Scala Native | Chrome |
+|---|---|---|---|
+| API | Tapir on http4s Ember | the same | the same, on the Direct Sockets API |
+| Database | Slick, HikariCP, pgjdbc | `io.github.mgoworko::slick`, libpq | `io.github.mgoworko::slick`, the protocol in Scala |
+| Migrations | `slick-migrations` | the same | the same |
+| Configuration | Typesafe Config | `scala-typesafe-config` | `scala-typesafe-config` |
+| Logging | SLF4J, Logback | `scala-slf4j` | `scala-slf4j`, to the console |
+
+The application is in `app/shared`. Platforms have only an entry point and a few lines in `Platform.scala`.
+`scripts/check.py` walks through the API, and its output is the same for all three.
+
+## Running
+
+It needs `scala-java-sql`, `scala-postgres-jdbc`, `scala-config-logging` and `slick-cross`, published locally, and:
+
+```bash
+docker run -d --rm --name example-db -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55432:5432 postgres:17-alpine
+export SBT_OPTS="-Xmx6g -Xss4m"
+```
+
+**JVM**
+
+```bash
+sbt appJVM/run
+```
+
+**Scala Native** needs clang, libpq, OpenSSL and [s2n-tls](https://github.com/aws/s2n-tls), which fs2 links. `LLVM_BIN`,
+`LIBPQ_HOME` and `S2N_HOME` tell where they are.
+
+```bash
+sbt appNative/nativeLink
+app/native/target/scala-3.3.7/scala-cross-example
+```
+
+**Chrome**, version 137 or later:
+
+```bash
+sbt browser/fastLinkJS
+scripts/run-chrome.py                        # headless, with a temporary profile
+scripts/serve.py browser/iwa 4322            # or for a normal Chrome, see below
+```
+
+In a normal Chrome enable *Isolated Web App Developer Mode* in `chrome://flags`, install `http://localhost:4322` in
+`chrome://iwa-dev` and open the app. It serves requests while its window is open. Chrome asks whether the app may use
+the local network, which it needs to reach the database.
+
+Then, in another terminal:
+
+```bash
+curl http://127.0.0.1:38080/health
+scripts/check.py http://127.0.0.1:38080
+```
+
+All variants use port 38080 and the same tables. `PORT` and `DB_URL` change that on the JVM and Scala Native.
+
+## Startup and memory
+
+Time from starting the process to the first answer, and memory after `scripts/check.py`. Medians of 5 runs on a
+desktop which was also doing other things, so only an indication:
+
+| | JVM 21 | Scala Native (debug build) |
+|---|---|---|
+| First answer | 1.9 s | 0.08 s |
+| Memory (RSS) | 281 MB | 88 MB |
+
+## Workarounds
+
+- `cats-effect-wasm` replaces a class of cats-effect which fails on WebAssembly,
+  [issue 4644](https://github.com/typelevel/cats-effect/issues/4644).
+- `tapir-http4s-server` is not published for Scala.js: `project/TapirOnJs.scala` compiles its sources, without files and
+  `InputStream` bodies.
+- log4s, which http4s uses, has a small `org.slf4j` of its own on Scala.js. `build.sbt` puts the complete one first.
+- The `browser` module needs Scala 3.9, the others are on 3.3 LTS.
+
+Connections to the database are not encrypted in Chrome.
+
+## License
+
+[Apache License 2.0](LICENSE)
