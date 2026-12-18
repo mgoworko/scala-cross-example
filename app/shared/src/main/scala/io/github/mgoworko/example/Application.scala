@@ -9,7 +9,7 @@ import org.http4s.server.Server
 import org.http4s.syntax.kleisli.*
 import org.slf4j.LoggerFactory
 
-import io.github.mgoworko.slick.migrations.{Migration, SchemaMigrator}
+import io.github.mgoworko.migrations.{Migration, SlickSchemaMigrator}
 
 import slick.jdbc.PostgresProfile.api.*
 
@@ -39,6 +39,6 @@ object Application {
       val content = Platform.resource(s"migrations/$name").getOrElse(sys.error(s"No migration $name"))
       Migration.sql(name, content).getOrElse(sys.error(s"Invalid name of a migration: $name"))
     }
-    IO.fromFuture(IO(new SchemaMigrator(db, "schema_history").migrate(resolved)))
+    IO.fromFuture(IO(new SlickSchemaMigrator(db, "schema_history").migrate(resolved)))
   }
 }

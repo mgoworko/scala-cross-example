@@ -7,7 +7,7 @@ Web App compiled with Scala.js to WebAssembly. In every case it is an HTTP serve
 |---|---|---|---|
 | API | Tapir on http4s Ember | the same | the same, on the Direct Sockets API |
 | Database | Slick, HikariCP, pgjdbc | `io.github.mgoworko::slick`, libpq | `io.github.mgoworko::slick`, the protocol in Scala |
-| Migrations | `slick-migrations` | the same | the same |
+| Migrations | `scala-flyway-migrations` | the same | the same |
 | Configuration | Typesafe Config | `scala-typesafe-config` | `scala-typesafe-config` |
 | Logging | SLF4J, Logback | `scala-slf4j` | `scala-slf4j`, to the console |
 

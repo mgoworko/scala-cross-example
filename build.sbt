@@ -35,9 +35,9 @@ lazy val app = crossProject(JVMPlatform, NativePlatform, JSPlatform)
   .settings(
     name := "scala-cross-example",
     libraryDependencies ++= Seq(
-      "com.softwaremill.sttp.tapir" %%% "tapir-json-circe"    % tapirV,
-      "org.http4s"                  %%% "http4s-ember-server" % http4sV,
-      "io.github.mgoworko"          %%% "slick-migrations"    % slickCrossV
+      "com.softwaremill.sttp.tapir" %%% "tapir-json-circe"              % tapirV,
+      "org.http4s"                  %%% "http4s-ember-server"           % http4sV,
+      "io.github.mgoworko"          %%% "scala-flyway-migrations-slick" % mgwV
     )
   )
   .jvmSettings(
