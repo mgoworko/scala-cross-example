@@ -2,19 +2,20 @@
 
 [![CI](https://github.com/mgoworko/scala-cross-example/actions/workflows/ci.yml/badge.svg)](https://github.com/mgoworko/scala-cross-example/actions/workflows/ci.yml)
 
-One application which runs the same on the **JVM**, as a **Scala Native** binary and **inside Chrome**, as an Isolated
-Web App compiled with Scala.js to WebAssembly. In every case it is an HTTP server with a PostgreSQL database.
+One application which runs the same on the **JVM**, as a **Scala Native** binary and on **Node.js**, compiled with
+Scala.js to WebAssembly. In every case it is an HTTP server with a PostgreSQL database. For fun, the same server also
+runs **inside Chrome**, as an Isolated Web App.
 
-| | JVM | Scala Native | Chrome |
-|---|---|---|---|
-| API | Tapir on http4s Ember | the same | the same, on the Direct Sockets API |
-| Database | Slick, HikariCP, pgjdbc | [`slick-cross`](https://github.com/mgoworko/slick-cross), [libpq](https://github.com/mgoworko/scala-postgres-jdbc) | [`slick-cross`](https://github.com/mgoworko/slick-cross), [the protocol in Scala](https://github.com/mgoworko/scala-postgres-jdbc) |
-| Migrations | [`scala-sql-migrations`](https://github.com/mgoworko/scala-sql-migrations) | the same | the same |
-| Configuration | Typesafe Config | [`scala-config-facade`](https://github.com/mgoworko/scala-config-logging) | the same |
-| Logging | SLF4J, Logback | [`scala-logging-facade`](https://github.com/mgoworko/scala-config-logging) | the same, to the console |
+| | JVM | Scala Native | Node.js | Chrome |
+|---|---|---|---|---|
+| API | Tapir on http4s Ember | the same | the same | the same, on the Direct Sockets API |
+| Database | Slick, HikariCP, pgjdbc | [`slick-cross`](https://github.com/mgoworko/slick-cross), [libpq](https://github.com/mgoworko/scala-postgres-jdbc) | [`slick-cross`](https://github.com/mgoworko/slick-cross), [the protocol in Scala](https://github.com/mgoworko/scala-postgres-jdbc) | the same as on Node.js |
+| Migrations | [`scala-sql-migrations`](https://github.com/mgoworko/scala-sql-migrations) | the same | the same | the same |
+| Configuration | Typesafe Config | [`scala-config-facade`](https://github.com/mgoworko/scala-config-logging) | the same | the same |
+| Logging | SLF4J, Logback | [`scala-logging-facade`](https://github.com/mgoworko/scala-config-logging) | the same | the same, to the console |
 
 The application is in `app/shared`. Platforms have only an entry point and a few lines in `Platform.scala`.
-`scripts/check.py` walks through the API, and its output is the same for all three: CI compares it with
+`scripts/check.py` walks through the API, and its output is the same for all of them: CI compares it with
 `scripts/check-expected.txt` on every platform.
 
 ## Running
@@ -41,6 +42,13 @@ sbt appNative/nativeLink
 app/native/target/scala-3.3.7/scala-cross-example
 ```
 
+**Node.js**, version 25 or later, for JavaScript Promise Integration:
+
+```bash
+sbt node/fastLinkJS
+node node/dist/js/main.js
+```
+
 **Chrome**, version 137 or later:
 
 ```bash
@@ -60,19 +68,20 @@ curl http://127.0.0.1:38080/health
 scripts/check.py http://127.0.0.1:38080
 ```
 
-`scripts/test.sh jvm|native|chrome` builds a variant, starts it and compares the answers with the expected ones.
+`scripts/test.sh jvm|native|node|chrome` builds a variant, starts it and compares the answers with the expected ones.
 
-All variants use port 38080 and the same tables. `PORT` and `DB_URL` change that on the JVM and Scala Native.
+All variants use port 38080 and the same tables. `PORT` and `DB_URL` change that everywhere but in
+Chrome.
 
 ## Startup and memory
 
 Time from starting the process to the first answer, and memory after `scripts/check.py`. Medians of 5 runs on a
 desktop which was also doing other things, so only an indication:
 
-| | JVM 21 | Scala Native (debug build) |
-|---|---|---|
-| First answer | 1.9 s | 0.08 s |
-| Memory (RSS) | 281 MB | 88 MB |
+| | JVM 21 | Scala Native (debug build) | Node.js 26 (`fastLinkJS`) |
+|---|---|---|---|
+| First answer | 1.9 s | 0.08 s | 0.5 s |
+| Memory (RSS) | 281 MB | 88 MB | 239 MB |
 
 ## Workarounds
 
@@ -81,9 +90,9 @@ desktop which was also doing other things, so only an indication:
 - `tapir-http4s-server` is not published for Scala.js: `project/TapirOnJs.scala` compiles its sources, without files and
   `InputStream` bodies.
 - log4s, which http4s uses, has a small `org.slf4j` of its own on Scala.js. `build.sbt` puts the complete one first.
-- The `browser` module needs Scala 3.9, the others are on 3.3 LTS.
+- The `node` and `browser` modules need Scala 3.9, the others are on 3.3 LTS.
 
-Connections to the database are not encrypted in Chrome.
+Connections to the database are not encrypted on Node.js and in Chrome.
 
 ## License
 

@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [jvm, native, chrome]
+        platform: [jvm, native, node, chrome]
     services:
       postgres:
         image: postgres:17-alpine
@@ -35,6 +35,10 @@ jobs:
         with:
           distribution: corretto
           java-version: 21
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: matrix.platform == 'node'
+        with:
+          node-version: 26
       # Every platform has libraries of its own, so a cache shared by the jobs would miss most of them
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:

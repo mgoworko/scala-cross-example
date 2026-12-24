@@ -9,3 +9,4 @@ project/metals.sbt
 .scala-build/
 __pycache__/
 browser/iwa/js/
+node/dist/js/

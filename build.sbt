@@ -15,7 +15,7 @@ val javaTimeV    = "2.6.0"
 
 lazy val root = project
   .in(file("."))
-  .aggregate(app.jvm, app.native, app.js, browser)
+  .aggregate(app.jvm, app.native, app.js, node, browser)
   .settings(publish / skip := true)
 
 // http4s needs log4s, which on Scala.js has a small org.slf4j of its own. The complete one has to be found first.
@@ -72,35 +72,56 @@ lazy val app = crossProject(JVMPlatform, NativePlatform, JSPlatform)
     }
   )
   .jsConfigure(_.dependsOn(tapirHttp4sServerJs))
-  .jsSettings(replacementsFirst)
+  .jsSettings(
+    replacementsFirst,
+    Compile / sourceGenerators += Def.task {
+      EmbeddedResources.generate(
+        (ThisBuild / baseDirectory).value / "app" / "shared" / "src" / "main" / "resources",
+        (Compile / sourceManaged).value
+      )
+    }.taskValue
+  )
 
-// The application in an Isolated Web App of Chrome. Only this module needs Scala 3.9, for js.await in the driver.
+// WebAssembly with JavaScript Promise Integration, on which the driver waits for the database. Only the modules with
+// these settings need Scala 3.9, for js.await in the driver.
+val webAssembly = Def.settings(
+  scalaVersion := "3.9.0",
+  replacementsFirst,
+  libraryDependencies += "io.github.mgoworko" %%% "scala-postgres-jdbc-js" % postgresV,
+  scalaJSUseMainModuleInitializer := true,
+  scalaJSLinkerConfig ~= {
+    _.withModuleKind(ModuleKind.ESModule)
+      .withESFeatures(_.withESVersion(ESVersion.ES2022))
+      .withExperimentalUseWebAssembly(true)
+      .withWasmFeatures(_.withUseJSPI(true))
+  }
+)
+
+// The application on Node.js, with the sockets of fs2
+lazy val node = project
+  .in(file("node"))
+  .enablePlugins(ScalaJSPlugin)
+  .dependsOn(app.js, catsEffectWasm)
+  .settings(
+    webAssembly,
+    Compile / mainClass := Some("io.github.mgoworko.example.NodeMain"),
+    // Files *.js are modules for Node.js only with a package.json which says so
+    Compile / fastLinkJS / scalaJSLinkerOutputDirectory := baseDirectory.value / "dist" / "js",
+    Compile / fullLinkJS / scalaJSLinkerOutputDirectory := baseDirectory.value / "dist" / "js"
+  )
+
+// The application in an Isolated Web App of Chrome
 lazy val browser = project
   .in(file("browser"))
   .enablePlugins(ScalaJSPlugin)
   .dependsOn(app.js, directSockets, catsEffectWasm)
   .settings(
-    scalaVersion := "3.9.0",
-    replacementsFirst,
-    libraryDependencies += "io.github.mgoworko" %%% "scala-postgres-jdbc-js" % postgresV,
-    scalaJSUseMainModuleInitializer := true,
+    webAssembly,
     Compile / mainClass := Some("io.github.mgoworko.example.BrowserMain"),
-    scalaJSLinkerConfig ~= {
-      _.withModuleKind(ModuleKind.ESModule)
-        .withESFeatures(_.withESVersion(ESVersion.ES2022))
-        .withExperimentalUseWebAssembly(true)
-        .withWasmFeatures(_.withUseJSPI(true))
-    },
     Compile / fastLinkJS / scalaJSLinkerOutputDirectory := baseDirectory.value / "iwa" / "js",
     Compile / fullLinkJS / scalaJSLinkerOutputDirectory := baseDirectory.value / "iwa" / "js",
     Compile / fastLinkJS := BrowserModules.withoutNode((Compile / fastLinkJS).value, baseDirectory.value),
-    Compile / fullLinkJS := BrowserModules.withoutNode((Compile / fullLinkJS).value, baseDirectory.value),
-    Compile / sourceGenerators += Def.task {
-      BrowserModules.embedResources(
-        (ThisBuild / baseDirectory).value / "app" / "shared" / "src" / "main" / "resources",
-        (Compile / sourceManaged).value
-      )
-    }.taskValue
+    Compile / fullLinkJS := BrowserModules.withoutNode((Compile / fullLinkJS).value, baseDirectory.value)
   )
 
 // A workaround for https://github.com/typelevel/cats-effect/issues/4644

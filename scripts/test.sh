@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds and starts one variant of the application, and compares its answers with check-expected.txt.
-# Usage: test.sh jvm|native|chrome. It needs an empty database, see README.md. It is what CI runs.
+# Usage: test.sh jvm|native|node|chrome. It needs an empty database, see README.md. It is what CI runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 url=http://127.0.0.1:38080
@@ -14,6 +14,9 @@ case $1 in
   native)
     sbt -batch appNative/nativeLink
     server=(app/native/target/scala-3.3.7/scala-cross-example) ;;
+  node)
+    sbt -batch node/fastLinkJS
+    server=("${NODE:-node}" node/dist/js/main.js) ;;
   chrome)
     sbt -batch browser/fastLinkJS
     server=(scripts/run-chrome.py) ;;
