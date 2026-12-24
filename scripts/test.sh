@@ -3,7 +3,7 @@
 # Usage: test.sh jvm|native|node|chrome. It needs an empty database, see README.md. It is what CI runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-url=http://127.0.0.1:38080
+url=http://127.0.0.1:${PORT:-38080} # Chrome always uses 38080
 directory=$(mktemp -d)
 trap 'rm -rf "$directory"' EXIT
 
@@ -33,10 +33,13 @@ for _ in $(seq 120); do
   kill -0 $pid 2>/dev/null || break
   sleep 0.5
 done
-if scripts/check.py "$url" > "$directory/answers.txt" && diff scripts/check-expected.txt "$directory/answers.txt"; then
-  echo "$1: all answers as expected"
-else
-  echo "--- log of the server" >&2
-  tail -100 "$directory/server.log" >&2
-  exit 1
-fi
+result=0
+scripts/check.py "$url" > "$directory/answers.txt" || result=1
+echo "--- log of the server: migrations, requests, responses and SQL"
+cat "$directory/server.log"
+echo "--- answers"
+cat "$directory/answers.txt"
+echo "--- result"
+diff scripts/check-expected.txt "$directory/answers.txt" || result=1
+if [[ $result == 0 ]]; then echo "$1: all answers as expected"; else echo "$1: failed" >&2; fi
+exit $result

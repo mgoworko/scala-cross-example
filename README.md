@@ -69,6 +69,7 @@ scripts/check.py http://127.0.0.1:38080
 ```
 
 `scripts/test.sh jvm|native|node|chrome` builds a variant, starts it and compares the answers with the expected ones.
+It also prints the log of the server: the migrations, every request and response, and the SQL.
 
 All variants use port 38080 and the same tables. `PORT` and `DB_URL` change that everywhere but in
 Chrome.

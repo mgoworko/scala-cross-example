@@ -7,7 +7,6 @@ import sttp.model.StatusCode
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.http4s.{Http4sServerInterpreter, Http4sServerOptions}
 import sttp.tapir.server.interceptor.decodefailure.DefaultDecodeFailureHandler
-import sttp.tapir.server.interceptor.log.DefaultServerLog
 
 import slick.jdbc.PostgresProfile.api.*
 
@@ -40,21 +39,12 @@ final class Routes(db: Database, repository: TaskRepository) {
     Endpoints.summary.serverLogic(_ => run(repository.summary))
   )
 
-  private val serverLog = DefaultServerLog[IO](
-    doLogWhenReceived = _ => IO.unit,
-    doLogWhenHandled = (message, error) => IO(error.fold(logger.info(message))(logger.warn(message, _))),
-    doLogAllDecodeFailures = (_, _) => IO.unit,
-    doLogExceptions = (message, error) => IO(logger.error(message, error)),
-    noLog = IO.unit,
-    logWhenHandled = true
-  )
-
   /** Without the details, which differ between the JSON parsers of the platforms. */
   private val decodeFailureHandler: DefaultDecodeFailureHandler[IO] = DefaultDecodeFailureHandler[IO].copy[IO](
     failureMessage = context => DefaultDecodeFailureHandler.FailureMessages.failureSourceMessage(context.failingInput)
   )
 
   val routes: HttpRoutes[IO] = Http4sServerInterpreter[IO](
-    Http4sServerOptions.customiseInterceptors[IO].serverLog(serverLog).decodeFailureHandler(decodeFailureHandler).options
+    Http4sServerOptions.customiseInterceptors[IO].serverLog(new RequestLog).decodeFailureHandler(decodeFailureHandler).options
   ).toRoutes(endpoints)
 }

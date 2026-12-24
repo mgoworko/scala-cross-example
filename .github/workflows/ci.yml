@@ -73,4 +73,6 @@ jobs:
           git fetch -q --depth 1 https://github.com/aws/s2n-tls.git "$S2N_COMMIT" && git checkout -q FETCH_HEAD
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX="$HOME/.local/s2n"
           cmake --build build -j"$(nproc)" && cmake --install build
+      - name: Show how the database started
+        run: docker logs ${{ job.services.postgres.id }}
       - run: scripts/test.sh ${{ matrix.platform }}
