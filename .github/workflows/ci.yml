@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SBT_OPTS: -Xmx6g -Xss4m -Dsun.net.client.defaultConnectTimeout=30000 -Dsun.net.client.defaultReadTimeout=30000 # linking needs more than the default 1 GB
+  S2N_COMMIT: 036986196aeb7b9921943f71efccebe4219640af # v1.7.14
+
+jobs:
+  test:
+    name: Test on ${{ matrix.platform }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [jvm, native, chrome]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['55432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: corretto
+          java-version: 21
+      # Every platform has libraries of its own, so a cache shared by the jobs would miss most of them
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cache/coursier
+            ~/.sbt/boot
+          key: sbt-${{ matrix.platform }}-${{ hashFiles('**/*.sbt', 'project/build.properties') }}
+          restore-keys: sbt-${{ matrix.platform }}-
+      - uses: sbt/setup-sbt@9491e4c02f17d1c7117b88ca1d882a6eb61c1895 # v1
+      # The launcher waits for a stalled connection without a limit, so it gets a limit and is started again
+      - name: Download sbt
+        run: |
+          for attempt in 1 2 3 4; do
+            timeout -k 5 90 sbt exit && exit 0
+            echo "::warning::sbt did not start in attempt $attempt"
+          done
+          exit 1
+      # fs2 links s2n-tls on Scala Native, and Ubuntu has no package of it
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        id: s2n
+        if: matrix.platform == 'native'
+        with:
+          path: ~/.local/s2n
+          key: s2n-${{ env.S2N_COMMIT }}
+      - name: Install libpq and OpenSSL
+        if: matrix.platform == 'native'
+        run: sudo apt-get update -q && sudo apt-get install -y -q libpq-dev libssl-dev
+      - name: Build s2n-tls
+        if: matrix.platform == 'native' && steps.s2n.outputs.cache-hit != 'true'
+        run: |
+          git init -q "$RUNNER_TEMP/s2n" && cd "$RUNNER_TEMP/s2n"
+          git fetch -q --depth 1 https://github.com/aws/s2n-tls.git "$S2N_COMMIT" && git checkout -q FETCH_HEAD
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX="$HOME/.local/s2n"
+          cmake --build build -j"$(nproc)" && cmake --install build
+      - run: scripts/test.sh ${{ matrix.platform }}

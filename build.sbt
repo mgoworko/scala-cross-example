@@ -4,10 +4,11 @@ ThisBuild / scalaVersion  := "3.3.7"
 ThisBuild / organization  := "io.github.mgoworko"
 ThisBuild / version       := "0.1.0-SNAPSHOT"
 ThisBuild / scalacOptions ++= Seq("-deprecation", "-feature", "-unchecked")
+ThisBuild / resolvers += "mgoworko" at "https://mgoworko.github.io/artifacts/"
 
-val mgwV         = "0.1.0-SNAPSHOT"
+val postgresV    = "0.1.0-M1"
+val migrationsV  = "0.1.0-M1"
 val slickV       = "3.5.2"
-val slickCrossV  = "3.5.2-mgw.1-SNAPSHOT"
 val tapirV       = "1.13.19"
 val http4sV      = "0.23.37"
 val javaTimeV    = "2.6.0"
@@ -24,7 +25,7 @@ val replacementsFirst = Seq(
   Compile / fullClasspath       := moveReplacementsFirst((Compile / fullClasspath).value)
 )
 def moveReplacementsFirst(classpath: Classpath): Classpath = {
-  val (replacements, others) = classpath.partition(_.data.getName.matches("(scala-slf4j_|slf4j-api|cats-effect-wasm).*"))
+  val (replacements, others) = classpath.partition(_.data.getName.matches("(scala-logging-facade_|slf4j-api|cats-effect-wasm).*"))
   replacements.sortBy(_.data.getName) ++ others
 }
 
@@ -37,7 +38,7 @@ lazy val app = crossProject(JVMPlatform, NativePlatform, JSPlatform)
     libraryDependencies ++= Seq(
       "com.softwaremill.sttp.tapir" %%% "tapir-json-circe"              % tapirV,
       "org.http4s"                  %%% "http4s-ember-server"           % http4sV,
-      "io.github.mgoworko"          %%% "scala-flyway-migrations-slick" % mgwV
+      "io.github.mgoworko"          %%% "scala-sql-migrations-slick"    % migrationsV
     )
   )
   .jvmSettings(
@@ -56,7 +57,7 @@ lazy val app = crossProject(JVMPlatform, NativePlatform, JSPlatform)
   .nativeSettings(
     libraryDependencies ++= Seq(
       "com.softwaremill.sttp.tapir" %%% "tapir-http4s-server" % tapirV,
-      "io.github.mgoworko"          %%% "scala-postgres-jdbc" % mgwV,
+      "io.github.mgoworko"          %%% "scala-postgres-jdbc" % postgresV,
       "com.github.lolgab"           %%% "scala-native-crypto" % "0.4.0"
     ),
     nativeConfig ~= { config =>
@@ -81,7 +82,7 @@ lazy val browser = project
   .settings(
     scalaVersion := "3.9.0",
     replacementsFirst,
-    libraryDependencies += "io.github.mgoworko" %%% "scala-postgres-jdbc-js" % mgwV,
+    libraryDependencies += "io.github.mgoworko" %%% "scala-postgres-jdbc-js" % postgresV,
     scalaJSUseMainModuleInitializer := true,
     Compile / mainClass := Some("io.github.mgoworko.example.BrowserMain"),
     scalaJSLinkerConfig ~= {

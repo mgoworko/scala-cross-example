@@ -1,0 +1,13 @@
+create: 201 {"createdAt": "<time>", "done": false, "id": <id>, "title": "zażółć 'gęślą' \"jaźń\" 🎉"}
+empty title: 400 {"message": "The title is empty"}
+invalid JSON: 400 "Invalid value for: body"
+get: 200 {"createdAt": "<time>", "done": false, "id": <id>, "title": "zażółć 'gęślą' \"jaźń\" 🎉"}
+finish: 200 {"createdAt": "<time>", "done": true, "id": <id>, "title": "zażółć 'gęślą' \"jaźń\" 🎉"}
+finished: 200 [{"createdAt": "<time>", "done": true, "id": <id>, "title": "zażółć 'gęślą' \"jaźń\" 🎉"}]
+summary: 200 {"done": 1, "open": 1}
+delete: 204
+delete again: 404 {"message": "There is no task <id>"}
+missing: 404 {"message": "There is no task <id>"}
+invalid parameter: 400 "Invalid value for: query parameter done"
+unknown path: 404 "Not found"
+all: 200 [{"createdAt": "<time>", "done": true, "id": <id>, "title": "zażółć 'gęślą' \"jaźń\" 🎉"}]

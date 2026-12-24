@@ -1,22 +1,25 @@
 # scala-cross-example
 
+[![CI](https://github.com/mgoworko/scala-cross-example/actions/workflows/ci.yml/badge.svg)](https://github.com/mgoworko/scala-cross-example/actions/workflows/ci.yml)
+
 One application which runs the same on the **JVM**, as a **Scala Native** binary and **inside Chrome**, as an Isolated
 Web App compiled with Scala.js to WebAssembly. In every case it is an HTTP server with a PostgreSQL database.
 
 | | JVM | Scala Native | Chrome |
 |---|---|---|---|
 | API | Tapir on http4s Ember | the same | the same, on the Direct Sockets API |
-| Database | Slick, HikariCP, pgjdbc | `io.github.mgoworko::slick`, libpq | `io.github.mgoworko::slick`, the protocol in Scala |
-| Migrations | `scala-flyway-migrations` | the same | the same |
-| Configuration | Typesafe Config | `scala-typesafe-config` | `scala-typesafe-config` |
-| Logging | SLF4J, Logback | `scala-slf4j` | `scala-slf4j`, to the console |
+| Database | Slick, HikariCP, pgjdbc | [`slick-cross`](https://github.com/mgoworko/slick-cross), [libpq](https://github.com/mgoworko/scala-postgres-jdbc) | [`slick-cross`](https://github.com/mgoworko/slick-cross), [the protocol in Scala](https://github.com/mgoworko/scala-postgres-jdbc) |
+| Migrations | [`scala-sql-migrations`](https://github.com/mgoworko/scala-sql-migrations) | the same | the same |
+| Configuration | Typesafe Config | [`scala-config-facade`](https://github.com/mgoworko/scala-config-logging) | the same |
+| Logging | SLF4J, Logback | [`scala-logging-facade`](https://github.com/mgoworko/scala-config-logging) | the same, to the console |
 
 The application is in `app/shared`. Platforms have only an entry point and a few lines in `Platform.scala`.
-`scripts/check.py` walks through the API, and its output is the same for all three.
+`scripts/check.py` walks through the API, and its output is the same for all three: CI compares it with
+`scripts/check-expected.txt` on every platform.
 
 ## Running
 
-It needs `scala-java-sql`, `scala-postgres-jdbc`, `scala-config-logging` and `slick-cross`, published locally, and:
+The libraries come from [mgoworko/artifacts](https://github.com/mgoworko/artifacts). A database and more memory for sbt:
 
 ```bash
 docker run -d --rm --name example-db -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55432:5432 postgres:17-alpine
@@ -30,7 +33,8 @@ sbt appJVM/run
 ```
 
 **Scala Native** needs clang, libpq, OpenSSL and [s2n-tls](https://github.com/aws/s2n-tls), which fs2 links. `LLVM_BIN`,
-`LIBPQ_HOME` and `S2N_HOME` tell where they are.
+`LIBPQ_HOME` and `S2N_HOME` tell where they are. Ubuntu has no package of s2n-tls, `.github/workflows/ci.yml` shows how
+to build it.
 
 ```bash
 sbt appNative/nativeLink
@@ -55,6 +59,8 @@ Then, in another terminal:
 curl http://127.0.0.1:38080/health
 scripts/check.py http://127.0.0.1:38080
 ```
+
+`scripts/test.sh jvm|native|chrome` builds a variant, starts it and compares the answers with the expected ones.
 
 All variants use port 38080 and the same tables. `PORT` and `DB_URL` change that on the JVM and Scala Native.
 
