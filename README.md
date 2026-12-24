@@ -33,7 +33,7 @@ export SBT_OPTS="-Xmx6g -Xss4m"
 sbt appJVM/run
 ```
 
-**Scala Native** needs clang, libpq, OpenSSL and [s2n-tls](https://github.com/aws/s2n-tls), which fs2 links. `LLVM_BIN`,
+**Scala Native** needs clang, libpq, OpenSSL, libidn2 and [s2n-tls](https://github.com/aws/s2n-tls), which fs2 links. `LLVM_BIN`,
 `LIBPQ_HOME` and `S2N_HOME` tell where they are. Ubuntu has no package of s2n-tls, `.github/workflows/ci.yml` shows how
 to build it.
 

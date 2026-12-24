@@ -10,7 +10,8 @@ trap 'rm -rf "$directory"' EXIT
 case $1 in
   jvm)
     sbt -batch appJVM/compile "export appJVM/Runtime/fullClasspath" | tee "$directory/sbt.log"
-    server=(java -cp "$(tail -1 "$directory/sbt.log")" io.github.mgoworko.example.Main) ;;
+    # Not simply the last line: in CI sbt ends its output with an escape sequence
+    server=(java -cp "$(grep '^/.*\.jar' "$directory/sbt.log" | tail -1)" io.github.mgoworko.example.Main) ;;
   native)
     sbt -batch appNative/nativeLink
     server=(app/native/target/scala-3.3.7/scala-cross-example) ;;

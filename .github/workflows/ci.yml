@@ -63,9 +63,9 @@ jobs:
         with:
           path: ~/.local/s2n
           key: s2n-${{ env.S2N_COMMIT }}
-      - name: Install libpq and OpenSSL
+      - name: Install libpq, OpenSSL and libidn2
         if: matrix.platform == 'native'
-        run: sudo apt-get update -q && sudo apt-get install -y -q libpq-dev libssl-dev
+        run: sudo apt-get update -q && sudo apt-get install -y -q libpq-dev libssl-dev libidn2-dev
       - name: Build s2n-tls
         if: matrix.platform == 'native' && steps.s2n.outputs.cache-hit != 'true'
         run: |
